@@ -3,8 +3,10 @@
 
 typedef enum {
     CALC_OK,
+    CALC_INVALID_EXPR,
+    CALC_INF
 } CalcStatus;
 
-double evaluate(char *expression);
+CalcStatus evaluate(char *expression, double *result);
 
 #endif

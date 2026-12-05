@@ -25,8 +25,16 @@ typedef struct {
 
 static void equal (GtkButton *button, gpointer user_data) {
     char result_text[64];
-    double result = evaluate (expression);
-    snprintf (result_text, sizeof (result_text), "%g", result);
+    double result = 0.0;
+    CalcStatus status = evaluate (expression, &result);
+
+    if (status == CALC_INVALID_EXPR) {
+        snprintf (result_text, sizeof (result_text), "%s", "Invalid Expression");
+    } else if (status == CALC_INF) {
+        snprintf (result_text, sizeof (result_text), "%s", "inf");
+    } else {
+        snprintf (result_text, sizeof (result_text), "%g", result);
+    }
 
     CalculatorUI *ui = user_data;
     gtk_label_set_text (GTK_LABEL (ui->result_label), result_text);
