@@ -13,7 +13,7 @@ A desktop calculator written in C with GTK4.
 ## Screenshot
 
 <!-- Uncomment the line below after adding screenshot.png -->
-<!-- ![Calculator screenshot](screenshot.png) -->
+![Calculator screenshot](docs/screenshot.png)
 
 ## Requirements
 
