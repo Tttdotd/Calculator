@@ -22,7 +22,19 @@ int expression_end(char c) {
 }
 
 CalcStatus parse_float(char *expression, int *cur, double *result) {
-	int sign = 1;
+    /*
+     * 前置条件: 
+     *  1. expression是一个合法字符串，以'\0'字符结尾
+     *  2. cur指向expression的一个合法位置，且该位置的字符没有被消费
+     * 
+     * 后置条件:
+     *  1. 如果返回: CALC_OK
+     *      + cur指向一个非数字字符(非'.', '0-9')位置, 且该位置未消费
+     *      + result指向当前浮点的值
+     *  2. 如果返回: !CALC_OK
+     *      + cur指向初始位置
+     *      + result不会被更改
+     */
 	int start = *cur;
 
 	double left = 0;
@@ -31,16 +43,6 @@ CalcStatus parse_float(char *expression, int *cur, double *result) {
 
 	int i;
 	for (i = start; is_digit(expression[i]); i++) {
-        //-1 + 1 is valid
-        if (i == start && expression[i] == '-') {
-            sign = -1;
-            continue;
-        }
-        //+1 + 1 is invalid
-        if (i == start && expression[i] == '+') {
-            return CALC_INVALID_EXPR;
-        }
-
 		if (expression[i] == '.') {
             if (flag) {
 			    flag = 0;
@@ -57,14 +59,28 @@ CalcStatus parse_float(char *expression, int *cur, double *result) {
 			weight /= 10.0;
 		}
 	}
+    
+    //the first char is not digit, this is not a float
+    if (i == start) {
+        return CALC_INVALID_EXPR;
+    }
 
 	*cur = i;
 
-    *result = (left + right) * sign;
+    *result = left + right;
 	return CALC_OK;
 }
 
 CalcStatus eval_factor(char *expression, int *cur, double *result) {
+    /*
+     * 前置条件:
+     *  1. expression是合法字符串，以'\0'结尾
+     *  2. cur指向expression的合法范围，且未被消费
+     * 后置条件:
+     *  1. 成功消费一个完整的factor
+     *  2. cur指向一个尚未消费的字符
+     *  3. 至少消费了一个字符
+     */
 	if (expression[*cur] == '(') {
 		*cur += 1;
 		CalcStatus status = eval_expression(expression, cur, result);
@@ -79,34 +95,55 @@ CalcStatus eval_factor(char *expression, int *cur, double *result) {
 
 		*cur += 1;
         return CALC_OK;
-	} else if (is_digit (expression[*cur])){
-		return parse_float(expression, cur, result);
 	} else {
-        return CALC_INVALID_EXPR;
+		return parse_float(expression, cur, result);
+	}
+}
+
+CalcStatus eval_unary (char *expression, int *cur, double *result) {
+    /*
+     * 前置条件:
+     *  1. expression是一个合法字符串
+     *  2. cur指向一个尚未消费的字符
+     * 后置条件:
+     *  1. 完整消费一个unary
+     *  2. cur指向一个未消费的字符
+     *  3. 至少消费了一个字符
+     */
+    char operation = expression[*cur];
+    if (operation == '-') {
+        *cur += 1;
+        double number = 0.0;
+        CalcStatus status = eval_unary (expression, cur, &number);
+        if (status != CALC_OK) {
+            return status;
+        }
+
+        *result = -number;
+        return CALC_OK;
+    } else {
+        return eval_factor (expression, cur, result);
     }
 }
 
 CalcStatus eval_term(char *expression, int *cur, double *result) {
-	CalcStatus status = eval_factor(expression, cur, result);
+	CalcStatus status = eval_unary (expression, cur, result);
     if (status != CALC_OK) {
         return status;
     }
-	while (!term_end(expression[*cur])) {
-        if (!is_valid (expression[*cur])) {
-            return CALC_INVALID_EXPR;
-        }
+	while (expression[*cur] == '*' || expression[*cur] == '/') {
 		char operation = expression[*cur];
 		*cur += 1;
 
 		double number = 0.0;
-        CalcStatus status = eval_factor (expression, cur, &number);
+        status = eval_unary (expression, cur, &number);
         if (status != CALC_OK) {
             return status;
         }
 
 		if (operation == '*') {
 			*result *= number;
-		} else if (operation == '/') {
+		} else {
             if (*result == 0 && number == 0) {
                 return CALC_INVALID_EXPR;
             } else if (number == 0) {
@@ -114,9 +151,7 @@ CalcStatus eval_term(char *expression, int *cur, double *result) {
             }
 
 			*result /= number;
-		} else {
-            return CALC_INVALID_EXPR;
-        }
+		}
 	}
 	return CALC_OK;
 }
@@ -126,26 +161,21 @@ CalcStatus eval_expression(char *expression, int *cur, double *result) {
     if (status != CALC_OK) {
         return status;
     }
-	while (!expression_end(expression[*cur])) {
-        if (!is_valid (expression[*cur])) {
-            return CALC_INVALID_EXPR;
-        }
+	while (expression[*cur] == '+' || expression[*cur] == '-') {
 		char operation = expression[*cur];
 		*cur += 1;
 
 		double number = 0.0;
-        CalcStatus status = eval_term (expression, cur, &number);
+        status = eval_term (expression, cur, &number);
         if (status != CALC_OK) {
             return status;
         }
 
 		if (operation == '+') {
 			*result += number;
-		} else if (operation == '-') {
-			*result -= number;
 		} else {
-            return CALC_INVALID_EXPR;
-        }
+			*result -= number;
+		}
 	}
 
 	return CALC_OK;
