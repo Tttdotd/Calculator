@@ -153,8 +153,9 @@ CalcStatus eval_expression(char *expression, int *cur, double *result) {
 
 CalcStatus evaluate(char *expression, double *result) {
 	int cur = 0;
+    CalcStatus status = eval_expression (expression, &cur, result);
     if (expression[cur] == '\0')
-	    return eval_expression(expression, &cur, result);
+        return status;
     else
         return CALC_INVALID_EXPR;
 }
